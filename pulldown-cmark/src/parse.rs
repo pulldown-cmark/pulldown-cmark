@@ -41,6 +41,7 @@ use crate::{
     scanners::*,
     strings::CowStr,
     tree::{Tree, TreeIndex},
+    utils::Either,
     Alignment, BlockQuoteKind, CodeBlockKind, ContainerKind, Event, HeadingLevel, LinkType,
     MetadataBlockKind, Options, Tag, TagEnd,
 };
@@ -2189,12 +2190,18 @@ pub(crate) struct HeadingAttributes<'a> {
 }
 
 /// Keeps track of the reference definitions defined in the document.
-#[derive(Clone, Default, Debug)]
-pub struct RefDefs<'input>(pub(crate) HashMap<LinkLabel<'input>, LinkDef<'input>>);
+#[derive(Clone, Debug)]
+pub enum RefDefs<'input> {
+    CaseSensitive(HashMap<LinkLabel<'input>, LinkDef<'input>>),
+    CaseInsensitive(HashMap<UniCase<LinkLabel<'input>>, LinkDef<'input>>),
+}
 
 /// Keeps track of the footnote definitions defined in the document.
-#[derive(Clone, Default, Debug)]
-pub struct FootnoteDefs<'input>(pub(crate) HashMap<FootnoteLabel<'input>, FootnoteDef>);
+#[derive(Clone, Debug)]
+pub enum FootnoteDefs<'input> {
+    CaseSensitive(HashMap<FootnoteLabel<'input>, FootnoteDef>),
+    CaseInsensitive(HashMap<UniCase<FootnoteLabel<'input>>, FootnoteDef>),
+}
 
 impl<'input, 'b, 's> RefDefs<'input>
 where
@@ -2202,12 +2209,32 @@ where
 {
     /// Performs a lookup on reference label using unicode case folding.
     pub fn get(&'s self, key: &'b str) -> Option<&'b LinkDef<'input>> {
-        self.0.get(&UniCase::new(CowStr::from_replace_nuls(key)))
+        match self {
+            RefDefs::CaseSensitive(map) => map.get(&CowStr::from_replace_nuls(key)),
+            RefDefs::CaseInsensitive(map) => map.get(&UniCase::new(CowStr::from_replace_nuls(key))),
+        }
     }
 
     /// Provides an iterator over all the document's reference definitions.
     pub fn iter(&'s self) -> impl Iterator<Item = (&'s str, &'s LinkDef<'input>)> {
-        self.0.iter().map(|(k, v)| (k.as_ref(), v))
+        match self {
+            RefDefs::CaseSensitive(map) => Either::Left(map.iter().map(|(k, v)| (k.as_ref(), v))),
+            RefDefs::CaseInsensitive(map) => {
+                Either::Right(map.iter().map(|(k, v)| (k.as_ref(), v)))
+            }
+        }
+    }
+
+    /// Insert, if it doesn't exist, an entry.
+    pub fn insert_if_not_set(
+        &'_ mut self,
+        label: CowStr<'input>,
+        link_def: LinkDef<'input>,
+    ) -> &mut LinkDef<'input> {
+        match self {
+            RefDefs::CaseSensitive(map) => map.entry(label).or_insert(link_def),
+            RefDefs::CaseInsensitive(map) => map.entry(UniCase::new(label)).or_insert(link_def),
+        }
     }
 }
 
@@ -2217,20 +2244,44 @@ where
 {
     /// Performs a lookup on reference label using unicode case folding.
     pub fn contains(&'s self, key: &'b str) -> bool {
-        self.0
-            .contains_key(&UniCase::new(CowStr::from_replace_nuls(key)))
+        match self {
+            FootnoteDefs::CaseSensitive(map) => map.contains_key(&CowStr::from_replace_nuls(key)),
+            FootnoteDefs::CaseInsensitive(map) => {
+                map.contains_key(&UniCase::new(CowStr::from_replace_nuls(key)))
+            }
+        }
     }
     /// Performs a lookup on reference label using unicode case folding.
     pub fn get_mut(&'s mut self, key: CowStr<'input>) -> Option<&'s mut FootnoteDef> {
-        self.0.get_mut(&UniCase::new(key))
+        match self {
+            FootnoteDefs::CaseSensitive(map) => map.get_mut(&CowStr::from_replace_nuls(key)),
+            FootnoteDefs::CaseInsensitive(map) => {
+                map.get_mut(&UniCase::new(CowStr::from_replace_nuls(key)))
+            }
+        }
+    }
+    /// Insert, wrapping in UniCase if needed.
+    pub fn insert(&mut self, label: CowStr<'input>, def: FootnoteDef) {
+        match self {
+            FootnoteDefs::CaseSensitive(map) => map.insert(label, def),
+            FootnoteDefs::CaseInsensitive(map) => map.insert(UniCase::new(label), def),
+        };
     }
 }
 
 impl<'a> Allocations<'a> {
-    pub fn new() -> Self {
+    pub fn new(options: Options) -> Self {
         Self {
-            refdefs: RefDefs::default(),
-            footdefs: FootnoteDefs::default(),
+            refdefs: if options.contains(Options::CASE_SENSITIVE_REFDEF) {
+                RefDefs::CaseSensitive(Default::default())
+            } else {
+                RefDefs::CaseInsensitive(Default::default())
+            },
+            footdefs: if options.contains(Options::CASE_SENSITIVE_REFDEF) {
+                FootnoteDefs::CaseSensitive(Default::default())
+            } else {
+                FootnoteDefs::CaseInsensitive(Default::default())
+            },
             links: Vec::with_capacity(128),
             cows: Vec::new(),
             alignments: Vec::new(),

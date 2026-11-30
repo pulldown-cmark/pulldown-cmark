@@ -1,0 +1,26 @@
+Parser options: `CASE_SENSITIVE_REFDEF`
+
+Make link and footnote reference definitions case-sensitive.
+
+```````````````````````````````` example
+[Link][]
+
+[link][]
+
+[Link]: https://example.com/
+.
+<p><a href="https://example.com/">Link</a></p>
+<p>[link][]</p>
+````````````````````````````````
+
+```````````````````````````````` example
+[Link][]
+
+[link][]
+
+[Link]: https://example.com/
+[link]: https://rust-lang.org/
+.
+<p><a href="https://example.com/">Link</a></p>
+<p><a href="https://rust-lang.org/">link</a></p>
+````````````````````````````````

@@ -798,6 +798,11 @@ bitflags::bitflags! {
         /// [CommonMark CJK-friendly amendments/extension](https://github.com/tats-u/markdown-cjk-friendly/blob/main/specification.md),
         /// enabling emphasis around CJK characters without surrounding whitespace.
         const ENABLE_CJK_FRIENDLY_EMPHASIS = 1 << 18;
+        /// Case-sensitive reference definitions.
+        ///
+        /// Disables case folding on resolving `[link][]` to `[Link]: https://example.com`,
+        /// and, if they're enabled, footnotes.
+        const CASE_SENSITIVE_REFDEF = 1 << 19;
     }
 }
 

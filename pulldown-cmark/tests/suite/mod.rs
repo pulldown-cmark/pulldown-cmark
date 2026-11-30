@@ -4,6 +4,7 @@
 pub use super::test_markdown_html;
 
 mod blockquotes_tags;
+mod case_sensitive_refdef;
 mod cjk_friendly_emphasis;
 mod container_extensions;
 mod definition_lists;

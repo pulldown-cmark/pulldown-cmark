@@ -307,6 +307,7 @@ impl<T> core::ops::IndexMut<TreeIndex> for Tree<T> {
 #[cfg(test)]
 mod test {
     use super::Tree;
+    use alloc::string::String;
 
     #[test]
     fn issue_1048_remove_node_oob() {

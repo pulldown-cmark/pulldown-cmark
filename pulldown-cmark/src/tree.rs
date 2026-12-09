@@ -129,7 +129,11 @@ impl<T: Default> Tree<T> {
         let ix = self.spine.pop()?;
         self.cur = Some(ix);
         self.nodes.pop()?;
-        self[ix].child = None;
+        // When the spine top was the last allocated node, it has just been
+        // popped and indexing it would be out of bounds.
+        if self.nodes.len() > ix.get() {
+            self[ix].child = None;
+        }
         Some(ix)
     }
 
@@ -297,5 +301,30 @@ impl<T> core::ops::Index<TreeIndex> for Tree<T> {
 impl<T> core::ops::IndexMut<TreeIndex> for Tree<T> {
     fn index_mut(&mut self, ix: TreeIndex) -> &mut Node<T> {
         self.nodes.index_mut(ix.get())
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::Tree;
+    use alloc::string::String;
+
+    #[test]
+    fn issue_1048_remove_node_oob() {
+        let mut tree: Tree<String> = Tree::with_capacity(4);
+        tree.append(String::from("x"));
+        tree.push();
+        tree.remove_node();
+        assert!(tree.is_empty());
+    }
+
+    #[test]
+    fn remove_node_unlinks_child() {
+        let mut tree: Tree<String> = Tree::with_capacity(4);
+        let parent = tree.append(String::from("p"));
+        tree.push();
+        tree.append(String::from("c"));
+        tree.remove_node();
+        assert_eq!(tree[parent].child, None);
     }
 }

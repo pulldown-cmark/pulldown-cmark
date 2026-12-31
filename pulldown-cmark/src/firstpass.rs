@@ -2322,6 +2322,9 @@ impl<'a, 'b> FirstPass<'a, 'b> {
         if !self.options.contains(Options::ENABLE_HEADING_ATTRIBUTES) {
             return (header_end, None);
         }
+        if header_end <= header_start {
+            return (header_start, None);
+        }
 
         // extract the trailing attribute block
         let header_bytes = &self.text.as_bytes()[header_start..header_end];

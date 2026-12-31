@@ -164,3 +164,21 @@ fn container_fence_at_end_of_input_ranges() {
         }
     }
 }
+
+#[test]
+fn issue_1200_tasklist_backslash_setext_heading() {
+    let opts = Options::ENABLE_TASKLISTS | Options::ENABLE_HEADING_ATTRIBUTES;
+    for md in [
+        "- [ ] \\\n  ---\n",
+        "- [x] \\\n  ---\n",
+        "- [ ] \\\n  ===\n",
+        "1. [ ] \\\n   ---\n",
+        "- [ ] \\\n  ---",
+    ] {
+        let with_attrs: Vec<_> = Parser::new_ext(md, opts).into_offset_iter().collect();
+        let without_attrs: Vec<_> = Parser::new_ext(md, Options::ENABLE_TASKLISTS)
+            .into_offset_iter()
+            .collect();
+        assert_eq!(with_attrs, without_attrs, "mismatch for {md:?}");
+    }
+}

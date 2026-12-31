@@ -95,6 +95,21 @@ mod to_html {
         group.finish();
     }
 
+    pub fn pathological_lazy_continuation(c: &mut Criterion) {
+        let mut group = c.benchmark_group("pathological_lazy_continuation");
+        let mut buf = String::new();
+        for i in 1..10 {
+            buf.clear();
+            buf.push_str(&">".repeat(i * 1000));
+            buf.push_str(&"a\n".repeat(i * 1000));
+            group.throughput(Throughput::Bytes(buf.len() as u64));
+            group.bench_with_input(BenchmarkId::from_parameter(i), &buf, |b, buf| {
+                b.iter(|| render_html(buf, Options::empty()));
+            });
+        }
+        group.finish();
+    }
+
     fn render_html(text: &str, opts: Options) -> String {
         let mut s = String::with_capacity(text.len() * 3 / 2);
         let p = Parser::new_ext(text, opts);
@@ -109,6 +124,7 @@ criterion_group!(
     to_html::pathological_link_def,
     to_html::pathological_codeblocks1,
     to_html::pathological_blank_lines_in_nested_lists,
-    to_html::advanced_pathological_codeblocks
+    to_html::advanced_pathological_codeblocks,
+    to_html::pathological_lazy_continuation
 );
 criterion_main!(benches);

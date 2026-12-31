@@ -1680,11 +1680,15 @@ pub(crate) fn scan_containers(
         }
         i += 1;
     }
-    for &node_ix in &mut spine_iter {
-        if let ItemBody::List(ref list_flags, _, _) | ItemBody::DefinitionList(ref list_flags) =
-            tree[node_ix].item.body
-        {
-            list_flags.set(list_flags.get() & !ListFlags::LAST_LINE_EMPTY);
+    // Avoid quadratic behavior caused by walking every container that is still open
+    // for each lazy continuation line.
+    if update_flags {
+        for &node_ix in &mut spine_iter {
+            if let ItemBody::List(ref list_flags, _, _) | ItemBody::DefinitionList(ref list_flags) =
+                tree[node_ix].item.body
+            {
+                list_flags.set(list_flags.get() & !ListFlags::LAST_LINE_EMPTY);
+            }
         }
     }
     i

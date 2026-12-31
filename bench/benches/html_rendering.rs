@@ -102,6 +102,24 @@ This is a [link](example.com). **Cool!**
         b.iter(|| Parser::new_ext(input, Options::empty()).count());
     });
 
+    for (name, input) in [
+        ("short_empty", ""),
+        ("short_word", "hello"),
+        ("short_heading_and_text", "# Title\n\nSome text."),
+        (
+            "short_paragraph_with_link",
+            "A short paragraph with a [link](https://example.com).",
+        ),
+    ] {
+        c.bench_function(name, |b| {
+            b.iter(|| Parser::new_ext(input, Options::empty()).count());
+        });
+
+        c.bench_function(&format!("{name}_all_options"), |b| {
+            b.iter(|| Parser::new_ext(input, full_opts).count());
+        });
+    }
+
     c.bench_function("html_block_type_1", |b| {
         let input = concat!(
             "<script>",

@@ -314,6 +314,8 @@ impl<'input, CB: ParserCallbacks<'input>> Parser<'input, CB> {
         let link_stack = Default::default();
         let wikilink_stack = Default::default();
         let html_scan_guard = Default::default();
+        let code_delims = CodeDelims::new(allocs.refdefs.new_map());
+        let math_delims = MathDelims::new(allocs.refdefs.new_map());
         Parser {
             callbacks,
 
@@ -328,8 +330,8 @@ impl<'input, CB: ParserCallbacks<'input>> Parser<'input, CB> {
                 html_scan_guard,
                 // always allow 100KiB
                 link_ref_expansion_limit: text.len().max(100_000),
-                code_delims: CodeDelims::new(),
-                math_delims: MathDelims::new(),
+                code_delims,
+                math_delims,
             },
         }
     }
@@ -2061,9 +2063,9 @@ struct CodeDelims {
 }
 
 impl CodeDelims {
-    fn new() -> Self {
+    fn new(inner: HashMap<usize, VecDeque<TreeIndex>>) -> Self {
         Self {
-            inner: Default::default(),
+            inner,
             seen_first: false,
         }
     }
@@ -2104,10 +2106,8 @@ struct MathDelims {
 }
 
 impl MathDelims {
-    fn new() -> Self {
-        Self {
-            inner: Default::default(),
-        }
+    fn new(inner: HashMap<u8, VecDeque<(TreeIndex, bool, bool)>>) -> Self {
+        Self { inner }
     }
 
     fn insert(
@@ -2203,6 +2203,18 @@ pub enum FootnoteDefs<'input> {
     CaseInsensitive(HashMap<UniCase<FootnoteLabel<'input>>, FootnoteDef>),
 }
 
+impl<'input> RefDefs<'input> {
+    /// Creates an empty map with a copy of this map's hasher.
+    /// Copying a hasher is cheaper than creating a new one.
+    fn new_map<K, V>(&self) -> HashMap<K, V> {
+        let hasher = match self {
+            RefDefs::CaseSensitive(map) => map.hasher(),
+            RefDefs::CaseInsensitive(map) => map.hasher(),
+        };
+        HashMap::with_hasher(hasher.clone())
+    }
+}
+
 impl<'input, 'b, 's> RefDefs<'input>
 where
     's: 'b,
@@ -2271,17 +2283,18 @@ where
 
 impl<'a> Allocations<'a> {
     pub fn new(options: Options) -> Self {
+        let refdefs = if options.contains(Options::CASE_SENSITIVE_REFDEF) {
+            RefDefs::CaseSensitive(Default::default())
+        } else {
+            RefDefs::CaseInsensitive(Default::default())
+        };
         Self {
-            refdefs: if options.contains(Options::CASE_SENSITIVE_REFDEF) {
-                RefDefs::CaseSensitive(Default::default())
-            } else {
-                RefDefs::CaseInsensitive(Default::default())
-            },
             footdefs: if options.contains(Options::CASE_SENSITIVE_REFDEF) {
-                FootnoteDefs::CaseSensitive(Default::default())
+                FootnoteDefs::CaseSensitive(refdefs.new_map())
             } else {
-                FootnoteDefs::CaseInsensitive(Default::default())
+                FootnoteDefs::CaseInsensitive(refdefs.new_map())
             },
+            refdefs,
             links: Vec::with_capacity(128),
             cows: Vec::new(),
             alignments: Vec::new(),
